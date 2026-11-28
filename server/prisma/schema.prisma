@@ -1,0 +1,381 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String               @id @default(uuid())
+  email              String               @unique
+  passwordHash       String
+  role               String               @default("CITIZEN") // CITIZEN, VOLUNTEER, NGO, ADMIN
+  name               String
+  phone              String
+  isVerified         Boolean              @default(false)
+  isActive           Boolean              @default(true)
+  resetToken         String?
+  resetTokenExpiry   DateTime?
+  verificationToken  String?
+  
+  profile            UserProfile?
+  organization       Organization?
+  volunteerProfile   VolunteerProfile?
+  
+  complaints         Complaint[]
+  assistanceRequests AssistanceRequest[]  @relation("CitizenRequests")
+  savedServices      SavedService[]
+  savedSchemes       SavedScheme[]
+  notifications      Notification[]
+  aiConversations    AIConversation[]
+  auditLogs          AuditLog[]
+  
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model UserProfile {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferredLanguage String   @default("English")
+  district          String   @default("Davanagere")
+  city              String   @default("Davanagere")
+  address           String?
+  occupation        String?
+  annualIncome      Float?
+  gender            String?
+  age               Int?
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model ServiceCategory {
+  id          String          @id @default(uuid())
+  code        String          @unique
+  name        String
+  description String?
+  icon        String?
+  services    PublicService[]
+}
+
+model PublicService {
+  id             String          @id @default(uuid())
+  name           String
+  categoryCode   String
+  category       ServiceCategory @relation(fields: [categoryCode], references: [code])
+  address        String
+  district       String
+  city           String
+  latitude       Float
+  longitude      Float
+  phone          String
+  emergencyPhone String?
+  openingHours   String
+  isVerified     Boolean         @default(true)
+  sourceOfInfo   String
+  description    String?
+  
+  savedByUsers   SavedService[]
+  
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([categoryCode])
+  @@index([district, city])
+  @@index([isVerified])
+}
+
+model SchemeCategory {
+  id          String             @id @default(uuid())
+  code        String             @unique
+  name        String
+  description String?
+  icon        String?
+  schemes     GovernmentScheme[]
+}
+
+model GovernmentScheme {
+  id                  String         @id @default(uuid())
+  name                String
+  shortDescription    String
+  detailedDescription String
+  state               String         @default("Karnataka")
+  categoryCode        String
+  category            SchemeCategory @relation(fields: [categoryCode], references: [code])
+  eligibilityCriteria String         // JSON array of strings
+  benefits            String         // JSON array of strings
+  requiredDocuments   String         // JSON array of strings
+  applicationProcess  String         // JSON array of strings
+  officialWebsite     String
+  lastVerifiedDate    String
+  isActive            Boolean        @default(true)
+  targetGroup         String?
+  incomeLimit         Float?
+  minAge              Int?
+  maxAge              Int?
+  
+  savedByUsers        SavedScheme[]
+  
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@index([categoryCode])
+  @@index([state])
+  @@index([isActive])
+}
+
+model SavedScheme {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schemeId  String
+  scheme    GovernmentScheme @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+
+  @@unique([userId, schemeId])
+  @@index([userId])
+  @@index([schemeId])
+}
+
+model SavedService {
+  id        String        @id @default(uuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   PublicService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@unique([userId, serviceId])
+  @@index([userId])
+  @@index([serviceId])
+}
+
+model Department {
+  id           String      @id @default(uuid())
+  code         String      @unique
+  name         String
+  description  String?
+  contactEmail String?
+  contactPhone String?
+  complaints   Complaint[]
+}
+
+model Complaint {
+  id              String            @id @default(uuid())
+  trackingId      String            @unique
+  title           String
+  category        String            // ROAD_DAMAGE, POTHOLES, etc.
+  description     String
+  status          String            @default("SUBMITTED") // SUBMITTED, UNDER_REVIEW, ASSIGNED, IN_PROGRESS, RESOLVED, REJECTED, REOPENED
+  priority        String            @default("MEDIUM")    // LOW, MEDIUM, HIGH, EMERGENCY
+  district        String
+  city            String
+  locality        String
+  latitude        Float?
+  longitude       Float?
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departmentId    String?
+  department      Department?       @relation(fields: [departmentId], references: [id])
+  resolutionNotes String?
+  resolvedAt      DateTime?
+  
+  images          ComplaintImage[]
+  updates         ComplaintUpdate[]
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([category])
+  @@index([status])
+  @@index([district, city])
+  @@index([userId])
+  @@index([departmentId])
+  @@index([createdAt])
+}
+
+model ComplaintImage {
+  id          String    @id @default(uuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  url         String
+  caption     String?
+  createdAt   DateTime  @default(now())
+
+  @@index([complaintId])
+}
+
+model ComplaintUpdate {
+  id          String    @id @default(uuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  status      String
+  notes       String
+  updatedBy   String
+  createdAt   DateTime  @default(now())
+
+  @@index([complaintId])
+  @@index([createdAt])
+}
+
+model Organization {
+  id                 String                     @id @default(uuid())
+  userId             String                     @unique
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationName   String
+  registrationNumber String
+  description        String
+  serviceAreas       String                     // JSON string array
+  contactEmail       String
+  contactPhone       String
+  website            String?
+  address            String
+  verificationStatus String                     @default("PENDING") // PENDING, VERIFIED, REJECTED
+  verificationNotes  String?
+  verifiedAt         DateTime?
+  
+  assignedRequests   AssistanceRequest[]
+  verifications      OrganizationVerification[]
+  
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  @@index([verificationStatus])
+}
+
+model OrganizationVerification {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  documentType   String
+  documentUrl    String
+  status         String       @default("PENDING") // PENDING, VERIFIED, REJECTED
+  reviewedBy     String?
+  reviewedAt     DateTime?
+  remarks        String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+}
+
+model VolunteerProfile {
+  id             String                 @id @default(uuid())
+  userId         String                 @unique
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skills         String                 // JSON string array
+  preferredAreas String                 // JSON string array
+  availability   String                 @default("FLEXIBLE")
+  
+  assignments    AssistanceAssignment[]
+  
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+}
+
+model AssistanceRequest {
+  id              String                 @id @default(uuid())
+  trackingCode    String                 @unique
+  title           String
+  assistanceType  String                 // ESSENTIAL_ITEMS, GROCERIES, ELDERLY_SUPPORT, etc.
+  description     String
+  urgency         String                 @default("MEDIUM")
+  status          String                 @default("REQUESTED") // REQUESTED, UNDER_REVIEW, ACCEPTED, ASSIGNED, IN_PROGRESS, COMPLETED, CANCELLED
+  district        String
+  city            String
+  approximateArea String                 // Privacy protected masked area
+  citizenId       String
+  citizen         User                   @relation("CitizenRequests", fields: [citizenId], references: [id], onDelete: Cascade)
+  assignedNgoId   String?
+  assignedNgo     Organization?          @relation(fields: [assignedNgoId], references: [id])
+  
+  assignments     AssistanceAssignment[]
+  
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([status])
+  @@index([assistanceType])
+  @@index([citizenId])
+  @@index([assignedNgoId])
+  @@index([createdAt])
+}
+
+model AssistanceAssignment {
+  id                 String            @id @default(uuid())
+  requestId          String
+  request            AssistanceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  volunteerProfileId String
+  volunteerProfile   VolunteerProfile  @relation(fields: [volunteerProfileId], references: [id], onDelete: Cascade)
+  status             String            @default("ASSIGNED") // ASSIGNED, IN_PROGRESS, COMPLETED, CANCELLED
+  notes              String?
+  assignedAt         DateTime          @default(now())
+  completedAt        DateTime?
+
+  @@index([requestId])
+  @@index([volunteerProfileId])
+  @@index([status])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   // COMPLAINT, ASSISTANCE, SCHEME, SYSTEM, NGO
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+}
+
+model AIConversation {
+  id        String      @id @default(uuid())
+  userId    String?
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  title     String?
+  language  String      @default("English") // English, Kannada, Hindi
+  messages  AIMessage[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([userId])
+}
+
+model AIMessage {
+  id             String         @id @default(uuid())
+  conversationId String
+  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         String         // user, model
+  content        String
+  sources        String?        // JSON string of reference items
+  createdAt      DateTime       @default(now())
+
+  @@index([conversationId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([createdAt])
+}

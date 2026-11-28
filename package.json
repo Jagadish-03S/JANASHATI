@@ -1,0 +1,29 @@
+{
+  "name": "janasathi-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JANASATHI - One Platform. Countless Ways to Help. Unified Citizen Assistance and Public Service Platform.",
+  "workspaces": [
+    "server",
+    "client",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=server & npm run dev --workspace=client",
+    "dev:server": "npm run dev --workspace=server",
+    "dev:client": "npm run dev --workspace=client",
+    "build": "npm run build --workspace=server && npm run build --workspace=client",
+    "test": "npm run test --workspace=server",
+    "seed": "npm run db:seed --workspace=server"
+  },
+  "keywords": [
+    "civic-tech",
+    "janasathi",
+    "public-service",
+    "governance",
+    "karnataka",
+    "davanagere"
+  ],
+  "author": "JANASATHI Team",
+  "license": "MIT"
+}
